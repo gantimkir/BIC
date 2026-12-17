@@ -592,9 +592,11 @@ void ToggleCompact(HWND window)
         return;
     }
     // Размещаем кнопку на прежнем месте, стандартный заголовок — над ней.
+    // При смене стиля на layered popup Windows может скрыть само окно;
+    // SWP_SHOWWINDOW явно восстанавливает видимость компактного режима.
     if (!SetWindowPos(window, HWND_TOPMOST, compact_bounds.left, compact_bounds.top,
             compact_bounds.right - compact_bounds.left, compact_bounds.bottom - compact_bounds.top,
-            SWP_NOACTIVATE | SWP_FRAMECHANGED))
+            SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW))
     {
         const DWORD error = GetLastError();
         RestoreExpandedWindow(window, false);
@@ -658,9 +660,11 @@ INT_PTR CALLBACK PlacementDialogProcedure(HWND dialog, UINT message, WPARAM w_pa
                 ((owner_bounds.bottom - owner_bounds.top) - (dialog_bounds.bottom - dialog_bounds.top)) / 2;
             SetWindowPos(dialog, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
-        // Win32 создаёт все варианты неотмеченными. Каждый запрос требует
-        // нового выбора; фокус клавиатуры не считается нажатием.
-        return TRUE;
+        // Начальный фокус — на безопасной отмене. Обычные кнопки вариантов не
+        // имеют постоянной отметки и не посылают BN_CLICKED при получении фокуса.
+        // FALSE сообщает DialogBox, что фокус установлен обработчиком диалога.
+        SetFocus(GetDlgItem(dialog, IDCANCEL));
+        return FALSE;
     }
     case WM_COMMAND:
         if (LOWORD(w_param) == IDCANCEL)
